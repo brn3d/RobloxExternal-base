@@ -5,7 +5,7 @@ namespace off
 {
     namespace fake_datamodel
     {
-        inline constexpr std::uint64_t pointer        = 0x8e16368;
+        inline constexpr std::uint64_t pointer        = 0x8f87688;
         inline constexpr std::uint64_t real_datamodel = 0x1f8;
     }
 
@@ -23,7 +23,7 @@ namespace off
 
     namespace player
     {
-        inline constexpr std::uint64_t model_instance = 0x2a0;
+        inline constexpr std::uint64_t model_instance = 0x2c0;
     }
 
     namespace humanoid
@@ -49,14 +49,14 @@ namespace off
 
     namespace visual_engine
     {
-        inline constexpr std::uint64_t pointer     = 0x8896b98;
+        inline constexpr std::uint64_t pointer     = 0x8a07518;
         inline constexpr std::uint64_t view_matrix = 0x1b0;
         inline constexpr std::uint64_t dimensions  = 0xb10;
     }
 
     namespace workspace
     {
-        inline constexpr std::uint64_t current_camera = 0x4a0;
+        inline constexpr std::uint64_t current_camera = 0x4a8;
     }
 
     namespace camera
@@ -65,8 +65,8 @@ namespace off
         inline constexpr std::uint64_t rotation        = 0xc0;
         inline constexpr std::uint64_t position        = 0xe4;
         inline constexpr std::uint64_t camera_subject  = 0xb0;
-        inline constexpr std::uint64_t camera_type     = 0x287;
-        inline constexpr std::uint64_t field_of_view   = 0x80;
+        inline constexpr std::uint64_t camera_type     = 0x120;
+        inline constexpr std::uint64_t field_of_view   = 0x128;
     }
 
     namespace primitive_flags
