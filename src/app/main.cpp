@@ -7,9 +7,10 @@
 
 #include "overlay/overlay.h"
 #include "menu/menu.h"
-#include "features/cache.h"
-#include "features/freecam.h"
-#include "features/aim.h"
+#include "features/cache/cache.h"
+#include "features/freecam/freecam.h"
+#include "features/aim/aim.h"
+#include "features/world/world.h"
 
 bool g_menuOpen = false;
 
@@ -103,6 +104,7 @@ int main()
     cache::start();
     freecam::start();
     aim::start();
+    world::start();
 
     overlay.SetRenderCallback([](ImDrawList* dl, int w, int h, float fps, bool menuOpen) {
         (void)fps;
@@ -117,6 +119,7 @@ int main()
     g_consoleRunning = false;
     freecam::stop();
     aim::stop();
+    world::stop();
 
     if (console.joinable())
         console.join();

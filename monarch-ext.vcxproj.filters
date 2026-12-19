@@ -16,6 +16,18 @@
     <Filter Include="src\features">
       <UniqueIdentifier>{a1f0c2d3-1111-4a11-9a11-000000000005}</UniqueIdentifier>
     </Filter>
+    <Filter Include="src\features\aim">
+      <UniqueIdentifier>{a1f0c2d3-1111-4a11-9a11-00000000000b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\features\cache">
+      <UniqueIdentifier>{a1f0c2d3-1111-4a11-9a11-00000000000c}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\features\freecam">
+      <UniqueIdentifier>{a1f0c2d3-1111-4a11-9a11-00000000000d}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="src\features\world">
+      <UniqueIdentifier>{a1f0c2d3-1111-4a11-9a11-00000000000e}</UniqueIdentifier>
+    </Filter>
     <Filter Include="src\features\visuals">
       <UniqueIdentifier>{a1f0c2d3-1111-4a11-9a11-000000000006}</UniqueIdentifier>
     </Filter>
@@ -39,14 +51,17 @@
     <ClCompile Include="src\core\memory.cpp">
       <Filter>src\core</Filter>
     </ClCompile>
-    <ClCompile Include="src\features\aim.cpp">
-      <Filter>src\features</Filter>
+    <ClCompile Include="src\features\aim\aim.cpp">
+      <Filter>src\features\aim</Filter>
     </ClCompile>
-    <ClCompile Include="src\features\cache.cpp">
-      <Filter>src\features</Filter>
+    <ClCompile Include="src\features\cache\cache.cpp">
+      <Filter>src\features\cache</Filter>
     </ClCompile>
-    <ClCompile Include="src\features\freecam.cpp">
-      <Filter>src\features</Filter>
+    <ClCompile Include="src\features\freecam\freecam.cpp">
+      <Filter>src\features\freecam</Filter>
+    </ClCompile>
+    <ClCompile Include="src\features\world\world.cpp">
+      <Filter>src\features\world</Filter>
     </ClCompile>
     <ClCompile Include="src\overlay\overlay.cpp">
       <Filter>src\overlay</Filter>
@@ -80,14 +95,14 @@
     <ClInclude Include="src\core\memory.h">
       <Filter>src\core</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\aim.h">
-      <Filter>src\features</Filter>
+    <ClInclude Include="src\features\aim\aim.h">
+      <Filter>src\features\aim</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\cache.h">
-      <Filter>src\features</Filter>
+    <ClInclude Include="src\features\cache\cache.h">
+      <Filter>src\features\cache</Filter>
     </ClInclude>
-    <ClInclude Include="src\features\freecam.h">
-      <Filter>src\features</Filter>
+    <ClInclude Include="src\features\freecam\freecam.h">
+      <Filter>src\features\freecam</Filter>
     </ClInclude>
     <ClInclude Include="src\features\visuals\box.h">
       <Filter>src\features\visuals</Filter>
@@ -97,6 +112,15 @@
     </ClInclude>
     <ClInclude Include="src\features\visuals\name.h">
       <Filter>src\features\visuals</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\visuals\skeleton.h">
+      <Filter>src\features\visuals</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\visuals\tracer.h">
+      <Filter>src\features\visuals</Filter>
+    </ClInclude>
+    <ClInclude Include="src\features\world\world.h">
+      <Filter>src\features\world</Filter>
     </ClInclude>
     <ClInclude Include="src\menu\components.h">
       <Filter>src\menu</Filter>

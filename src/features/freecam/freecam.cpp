@@ -8,7 +8,7 @@
 #include <cmath>
 #include <thread>
 
-#include "cache.h"
+#include "../cache/cache.h"
 #include "memory.h"
 #include "offsets.h"
 #include "overlay/overlay.h"

@@ -32,6 +32,16 @@ namespace cache
         bool is_local{ false };
         bool has_character{ false };
         bool has_bounds{ false };
+
+        static constexpr int max_bones = 16;
+        static constexpr int bone_kinds = 20;
+
+        int bone_count{ 0 };
+        std::uint8_t bone_role[max_bones]{};
+        std::uint64_t bone_prim[max_bones]{};
+        rbx::vector3 bone_pos[max_bones]{};
+        rbx::vector3 bone_size[max_bones]{};
+        float bone_rot[max_bones][9]{};
     };
 
     struct snapshot final

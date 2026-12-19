@@ -5,8 +5,8 @@ namespace off
 {
     namespace fake_datamodel
     {
-        inline constexpr std::uint64_t pointer        = 0x8f87688;
-        inline constexpr std::uint64_t real_datamodel = 0x1f8;
+        inline constexpr std::uint64_t pointer        = 0x9C93EF8;
+        inline constexpr std::uint64_t real_datamodel = 0x1F8;
     }
 
     namespace instance
@@ -23,13 +23,13 @@ namespace off
 
     namespace player
     {
-        inline constexpr std::uint64_t model_instance = 0x2c0;
+        inline constexpr std::uint64_t model_instance = 0x2D0;
     }
 
     namespace humanoid
     {
         inline constexpr std::uint64_t health             = 0x184;
-        inline constexpr std::uint64_t max_health         = 0x1a0;
+        inline constexpr std::uint64_t max_health         = 0x1A0;
         inline constexpr std::uint64_t humanoid_root_part = 0x460;
     }
 
@@ -40,31 +40,32 @@ namespace off
 
     namespace primitive
     {
-        inline constexpr std::uint64_t position = 0xd4;
-        inline constexpr std::uint64_t size     = 0x1c4;
-        inline constexpr std::uint64_t rotation = 0xb0;
-        inline constexpr std::uint64_t flags    = 0x1be;
-        inline constexpr std::uint64_t linear_velocity = 0xe0;
+        inline constexpr std::uint64_t position = 0xD4;
+        inline constexpr std::uint64_t size     = 0x1C4;
+        inline constexpr std::uint64_t rotation = 0xB0;
+        inline constexpr std::uint64_t flags    = 0x1BE;
+        inline constexpr std::uint64_t linear_velocity = 0xE0;
     }
 
     namespace visual_engine
     {
-        inline constexpr std::uint64_t pointer     = 0x8a07518;
-        inline constexpr std::uint64_t view_matrix = 0x1b0;
-        inline constexpr std::uint64_t dimensions  = 0xb10;
+        inline constexpr std::uint64_t pointer     = 0x8E878F8;
+        inline constexpr std::uint64_t view_matrix = 0x1B0;
+        inline constexpr std::uint64_t dimensions  = 0xB10;
+        inline constexpr std::uint64_t render_view = 0xC50;
     }
 
     namespace workspace
     {
-        inline constexpr std::uint64_t current_camera = 0x4a8;
+        inline constexpr std::uint64_t current_camera = 0x4D0;
     }
 
     namespace camera
     {
-        inline constexpr std::uint64_t cframe          = 0x18;
-        inline constexpr std::uint64_t rotation        = 0xc0;
-        inline constexpr std::uint64_t position        = 0xe4;
-        inline constexpr std::uint64_t camera_subject  = 0xb0;
+        inline constexpr std::uint64_t cframe          = 0xC0;
+        inline constexpr std::uint64_t rotation        = 0xC0;
+        inline constexpr std::uint64_t position        = 0xE4;
+        inline constexpr std::uint64_t camera_subject  = 0xB0;
         inline constexpr std::uint64_t camera_type     = 0x120;
         inline constexpr std::uint64_t field_of_view   = 0x128;
     }
@@ -76,7 +77,33 @@ namespace off
 
     namespace humanoid_walkspeed
     {
-        inline constexpr std::uint64_t value = 0x1c8;
-        inline constexpr std::uint64_t check = 0x39c;
+        inline constexpr std::uint64_t value = 0x1C8;
+        inline constexpr std::uint64_t check = 0x39C;
+    }
+
+    namespace render_view
+    {
+        inline constexpr std::uint64_t visual         = 0x20;
+        inline constexpr std::uint64_t lighting_valid = 0x278;
+        inline constexpr std::uint64_t sky_valid      = 0x28D;
+    }
+
+    namespace lighting
+    {
+        inline constexpr std::uint64_t clock_time      = 0xB0;
+        inline constexpr std::uint64_t ambient         = 0xB8;
+        inline constexpr std::uint64_t color_shift_bot = 0xC4;
+        inline constexpr std::uint64_t color_shift_top = 0xD0;
+        inline constexpr std::uint64_t outdoor_ambient = 0xE8;
+        inline constexpr std::uint64_t brightness      = 0x104;
+        inline constexpr std::uint64_t exposure        = 0x110;
+        inline constexpr std::uint64_t geo_latitude    = 0x120;
+        inline constexpr std::uint64_t gradient_top    = 0x140;
+        inline constexpr std::uint64_t light_color     = 0x14C;
+        inline constexpr std::uint64_t light_dir       = 0x158;
+        inline constexpr std::uint64_t source          = 0x164;
+        inline constexpr std::uint64_t sun_pos         = 0x168;
+        inline constexpr std::uint64_t moon_pos        = 0x174;
+        inline constexpr std::uint64_t gradient_bot    = 0x180;
     }
 }

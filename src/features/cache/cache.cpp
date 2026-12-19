@@ -83,6 +83,60 @@ namespace
                     e.corners[i++] = { xi ? mx.x : mn.x, yi ? mx.y : mn.y, zi ? mx.z : mn.z };
     }
 
+    constexpr const char* bone_names[cache::entity::bone_kinds] = {
+        "Head", "UpperTorso", "LowerTorso",
+        "LeftUpperArm", "LeftLowerArm", "LeftHand",
+        "RightUpperArm", "RightLowerArm", "RightHand",
+        "LeftUpperLeg", "LeftLowerLeg", "LeftFoot",
+        "RightUpperLeg", "RightLowerLeg", "RightFoot",
+        "Torso", "Left Arm", "Right Arm", "Left Leg", "Right Leg"
+    };
+
+    void scan_bones(cache::entity& e, rbx::instance character)
+    {
+        e.bone_count = 0;
+
+        for (const rbx::instance& child : rbx::get_children(character))
+        {
+            if (e.bone_count >= cache::entity::max_bones)
+                break;
+
+            const std::string cname = rbx::get_name(child);
+            int role = -1;
+            for (int i = 0; i < cache::entity::bone_kinds; ++i)
+            {
+                if (cname == bone_names[i])
+                {
+                    role = i;
+                    break;
+                }
+            }
+            if (role < 0)
+                continue;
+
+            const std::uint64_t prim = rbx::get_primitive_owner(child).address;
+            if (!valid_addr(prim))
+                continue;
+
+            float raw[12]{};
+            if (!mem.read_raw(prim + off::primitive::rotation, raw, sizeof(raw)))
+                continue;
+
+            const rbx::vector3 size = mem.read<rbx::vector3>(prim + off::primitive::size);
+            if (!(size.x > 0.0f) || !(size.y > 0.0f) || !(size.z > 0.0f))
+                continue;
+
+            const int b = e.bone_count;
+            e.bone_role[b] = static_cast<std::uint8_t>(role);
+            e.bone_prim[b] = prim;
+            e.bone_pos[b] = { raw[9], raw[10], raw[11] };
+            e.bone_size[b] = size;
+            for (int k = 0; k < 9; ++k)
+                e.bone_rot[b][k] = raw[k];
+            ++e.bone_count;
+        }
+    }
+
     bool read_character(cache::entity& e)
     {
         const rbx::instance character{ mem.read<std::uint64_t>(e.address + off::player::model_instance) };
@@ -106,6 +160,7 @@ namespace
         e.root_prim = rbx::get_primitive_owner(root).address;
 
         compute_bounds(e, character);
+        scan_bones(e, character);
 
         {
             const rbx::instance head = rbx::find_child(character, "Head");
