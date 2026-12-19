@@ -9,7 +9,7 @@
 #include <thread>
 
 #include "../menu/imgui/imgui.h"
-#include "cache.h"
+#include "../cache/cache.h"
 #include "memory.h"
 #include "offsets.h"
 

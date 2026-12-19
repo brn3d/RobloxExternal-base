@@ -50,7 +50,7 @@
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PreprocessorDefinitions>NOMINMAX;WIN32_LEAN_AND_MEAN;UNICODE;_UNICODE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
-      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)src\core;$(ProjectDir)src\sdk;$(ProjectDir)src\features;$(ProjectDir)src\menu;$(ProjectDir)src\overlay;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)src;$(ProjectDir)src\core;$(ProjectDir)src\sdk;$(ProjectDir)src\menu;$(ProjectDir)src\overlay;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
     </ClCompile>
     <Link>
@@ -81,9 +81,10 @@
   <ItemGroup>
     <ClCompile Include="src\app\main.cpp" />
     <ClCompile Include="src\core\memory.cpp" />
-    <ClCompile Include="src\features\aim.cpp" />
-    <ClCompile Include="src\features\cache.cpp" />
-    <ClCompile Include="src\features\freecam.cpp" />
+    <ClCompile Include="src\features\aim\aim.cpp" />
+    <ClCompile Include="src\features\cache\cache.cpp" />
+    <ClCompile Include="src\features\freecam\freecam.cpp" />
+    <ClCompile Include="src\features\world\world.cpp" />
     <ClCompile Include="src\overlay\overlay.cpp" />
     <ClCompile Include="src\sdk\rbx.cpp" />
     <ClCompile Include="src\menu\imgui\imgui.cpp" />
@@ -97,12 +98,15 @@
   <ItemGroup>
     <ClInclude Include="src\app\main.cpp" />
     <ClInclude Include="src\core\memory.h" />
-    <ClInclude Include="src\features\aim.h" />
-    <ClInclude Include="src\features\cache.h" />
-    <ClInclude Include="src\features\freecam.h" />
+    <ClInclude Include="src\features\aim\aim.h" />
+    <ClInclude Include="src\features\cache\cache.h" />
+    <ClInclude Include="src\features\freecam\freecam.h" />
     <ClInclude Include="src\features\visuals\box.h" />
     <ClInclude Include="src\features\visuals\health.h" />
     <ClInclude Include="src\features\visuals\name.h" />
+    <ClInclude Include="src\features\visuals\skeleton.h" />
+    <ClInclude Include="src\features\visuals\tracer.h" />
+    <ClInclude Include="src\features\world\world.h" />
     <ClInclude Include="src\menu\components.h" />
     <ClInclude Include="src\menu\menu.h" />
     <ClInclude Include="src\menu\theme.h" />

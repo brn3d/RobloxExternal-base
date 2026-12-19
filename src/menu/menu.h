@@ -5,14 +5,18 @@
 #include "resources/logo_monarch.h"
 #include "components.h"
 #include "theme.h"
-#include "../features/cache.h"
-#include "../features/aim.h"
+#include "../features/cache/cache.h"
+#include "../features/aim/aim.h"
 #include "../core/memory.h"
 #include "../sdk/offsets.h"
-#include "../features/freecam.h"
+#include "../features/freecam/freecam.h"
 #include "../features/visuals/box.h"
 #include "../features/visuals/health.h"
 #include "../features/visuals/name.h"
+#include "../features/visuals/skeleton.h"
+#include "../features/visuals/tracer.h"
+#include "../features/world/world.h"
+#include <cmath>
 #include <cstdio>
 #include <cctype>
 #include <string>
@@ -129,12 +133,35 @@ namespace Menu {
     inline ImU32 g_espDistanceColor = IM_COL32(235, 235, 242, 255);
     inline ImU32 g_espHealthColor = IM_COL32(96, 200, 120, 255);
 
-    inline ImU32* g_espCols[4] = { &g_espBoxColor, &g_espNameColor, &g_espHealthColor, &g_espDistanceColor };
-    inline ImU32 g_espColDefault[4] = {
+    inline bool g_espSkeleton = false;
+    inline ImU32 g_espSkeletonColor = IM_COL32(230, 230, 255, 255);
+
+    inline bool g_espTracers = false;
+    inline bool g_tracerOutline = true;
+    inline ImU32 g_espTracerColor = IM_COL32(255, 255, 255, 217);
+
+    inline float g_espMaxDistance = 0.0f;
+
+    inline bool g_worldBrightness = false;
+    inline float g_worldBrightnessValue = 3.0f;
+    inline bool g_worldExposure = false;
+    inline float g_worldExposureValue = 0.0f;
+    inline bool g_worldAmbient = false;
+    inline ImU32 g_worldAmbientColor = IM_COL32(140, 153, 204, 255);
+    inline bool g_worldTime = false;
+    inline float g_worldClockTime = 12.0f;
+    inline bool g_worldFovOn = false;
+    inline float g_worldFov = 90.0f;
+
+    inline ImU32* g_espCols[7] = { &g_espBoxColor, &g_espNameColor, &g_espHealthColor, &g_espDistanceColor, &g_espSkeletonColor, &g_espTracerColor, &g_worldAmbientColor };
+    inline ImU32 g_espColDefault[7] = {
         IM_COL32(255, 255, 255, 255),
         IM_COL32(255, 255, 255, 255),
+        IM_COL32(96, 200, 120, 255),
         IM_COL32(235, 235, 242, 255),
-        IM_COL32(96, 200, 120, 255) };
+        IM_COL32(230, 230, 255, 255),
+        IM_COL32(255, 255, 255, 217),
+        IM_COL32(140, 153, 204, 255) };
     inline int   g_colCtx = -1;
     inline ImVec2 g_colCtxPos{};
     inline ImVec2 g_selPos{};
@@ -191,7 +218,7 @@ namespace Menu {
             dl->AddCircle(centre, g_aimFov + 1.0f, IM_COL32(0, 0, 0, 120), 64, 1.0f);
         }
 
-        if (!g_boxEsp)
+        if (!g_boxEsp && !g_espSkeleton && !g_espTracers)
             return;
 
         if (!cache::game_focused())
@@ -211,15 +238,22 @@ namespace Menu {
         const float fsw = (float)sw;
         const float fsh = (float)sh;
 
-        for (const cache::entity& e : snap->players)        {
-            if (e.is_local || !e.has_character || !e.has_bounds)
+        rbx::vector3 cam{};
+        if (valid_addr(snap->camera))
+            cam = mem.read<rbx::vector3>(snap->camera + off::camera::position);
+        const bool has_cam = std::isfinite(cam.x) && std::isfinite(cam.y) && std::isfinite(cam.z) &&
+            (cam.x != 0.0f || cam.y != 0.0f || cam.z != 0.0f);
+
+        for (const cache::entity& e : snap->players)
+        {
+            if (e.is_local || !e.has_character)
                 continue;
 
             rbx::vector3 shift{};
             if (valid_addr(e.root_prim))
             {
                 const rbx::vector3 live = mem.read<rbx::vector3>(e.root_prim + off::primitive::position);
-                if (live.x == live.x && live.y == live.y && live.z == live.z)   
+                if (live.x == live.x && live.y == live.y && live.z == live.z)
                 {
                     shift.x = live.x - e.position.x;
                     shift.y = live.y - e.position.y;
@@ -227,70 +261,97 @@ namespace Menu {
                 }
             }
 
-            ImVec2 centre;
-            if (!world_to_screen(view, e.position, vw, vh, centre))
+            const rbx::vector3 centre_world{ e.position.x + shift.x, e.position.y + shift.y, e.position.z + shift.z };
+            float dist = e.distance;
+            if (has_cam)
+            {
+                const float dx = centre_world.x - cam.x;
+                const float dy = centre_world.y - cam.y;
+                const float dz = centre_world.z - cam.z;
+                dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+            }
+            if (g_espMaxDistance > 1.0f && dist > g_espMaxDistance)
                 continue;
 
-            ImVec2 mn(1.0e9f, 1.0e9f), mx(-1.0e9f, -1.0e9f);
-            bool ok = true;
+            bool have_box = false;
+            ImVec2 mn(0.0f, 0.0f), mx(0.0f, 0.0f);
 
-            for (int i = 0; i < 8; ++i)
+            if (e.has_bounds)
             {
-                const rbx::vector3 corner{
-                    e.corners[i].x + shift.x,
-                    e.corners[i].y + shift.y,
-                    e.corners[i].z + shift.z };
-
-                ImVec2 s;
-                if (!world_to_screen(view, corner, vw, vh, s))
+                ImVec2 centre;
+                if (world_to_screen(view, e.position, vw, vh, centre))
                 {
-                    ok = false;
-                    break;
+                    mn = ImVec2(1.0e9f, 1.0e9f);
+                    mx = ImVec2(-1.0e9f, -1.0e9f);
+                    bool ok = true;
+
+                    for (int i = 0; i < 8; ++i)
+                    {
+                        const rbx::vector3 corner{
+                            e.corners[i].x + shift.x,
+                            e.corners[i].y + shift.y,
+                            e.corners[i].z + shift.z };
+
+                        ImVec2 s;
+                        if (!world_to_screen(view, corner, vw, vh, s))
+                        {
+                            ok = false;
+                            break;
+                        }
+
+                        s.x *= sx;
+                        s.y *= sy;
+
+                        mn.x = s.x < mn.x ? s.x : mn.x;
+                        mn.y = s.y < mn.y ? s.y : mn.y;
+                        mx.x = s.x > mx.x ? s.x : mx.x;
+                        mx.y = s.y > mx.y ? s.y : mx.y;
+                    }
+
+                    const float bw = mx.x - mn.x;
+                    const float bh = mx.y - mn.y;
+
+                    if (ok && bw >= 2.0f && bh >= 2.0f &&
+                        bw <= fsw * 1.5f && bh <= fsh * 1.5f &&
+                        !(mx.x < 0.0f || mx.y < 0.0f || mn.x > fsw || mn.y > fsh))
+                        have_box = true;
                 }
-
-                s.x *= sx;
-                s.y *= sy;
-
-                mn.x = s.x < mn.x ? s.x : mn.x;
-                mn.y = s.y < mn.y ? s.y : mn.y;
-                mx.x = s.x > mx.x ? s.x : mx.x;
-                mx.y = s.y > mx.y ? s.y : mx.y;
             }
 
-            if (!ok)
-                continue;
-
-            const float bw = mx.x - mn.x;
-            const float bh = mx.y - mn.y;
-
-            if (bw < 2.0f || bh < 2.0f)
-                continue;
-
-            if (bw > fsw * 1.5f || bh > fsh * 1.5f)
-                continue;
-            if (mx.x < 0.0f || mx.y < 0.0f || mn.x > fsw || mn.y > fsh)
-                continue;
-
-            const ImU32 box_col = g_espBoxColor;
-
-            if (g_boxStyle == 1)
-                visuals::box::draw_corner(dl, mn.x, mn.y, mx.x, mx.y, box_col, true);
-            else
-                visuals::box::draw(dl, mn.x, mn.y, mx.x, mx.y, box_col, true);
-
-            if (g_espHealth)
-                visuals::health::draw(dl, mn.x, mn.y, mx.x, mx.y, e.health, e.max_health, true,
-                    IM_COL32(0, 0, 0, 255), g_healthStyle == 0, true, 1.0f,
-                    g_healthStyle == 1 ? g_espHealthColor : 0);
-
-            if (g_espName && !e.name.empty())
-                visuals::text::above(dl, mn.x, mn.y, mx.x, e.name, g_espNameColor);
-
-            if (g_espDistance)
+            if (g_boxEsp && have_box)
             {
-                char dist_buf[32];
-                snprintf(dist_buf, sizeof(dist_buf), "%.0fm", e.distance);
-                visuals::text::below(dl, mn.x, mx.y, mx.x, dist_buf, g_espDistanceColor);
+                const ImU32 box_col = g_espBoxColor;
+
+                if (g_boxStyle == 1)
+                    visuals::box::draw_corner(dl, mn.x, mn.y, mx.x, mx.y, box_col, true);
+                else
+                    visuals::box::draw(dl, mn.x, mn.y, mx.x, mx.y, box_col, true);
+
+                if (g_espHealth)
+                    visuals::health::draw(dl, mn.x, mn.y, mx.x, mx.y, e.health, e.max_health, true,
+                        IM_COL32(0, 0, 0, 255), g_healthStyle == 0, true, 1.0f,
+                        g_healthStyle == 1 ? g_espHealthColor : 0);
+
+                if (g_espName && !e.name.empty())
+                    visuals::text::above(dl, mn.x, mn.y, mx.x, e.name, g_espNameColor);
+
+                if (g_espDistance)
+                {
+                    char dist_buf[32];
+                    snprintf(dist_buf, sizeof(dist_buf), "%.0fm", dist);
+                    visuals::text::below(dl, mn.x, mx.y, mx.x, dist_buf, g_espDistanceColor);
+                }
+            }
+
+            if (g_espSkeleton && e.bone_count > 0)
+            {
+                visuals::skeleton::draw(dl, e, view, vw, vh, sx, sy, shift, g_espSkeletonColor, 1.4f);
+            }
+
+            if (g_espTracers && have_box)
+            {
+                const ImVec2 feet((mn.x + mx.x) * 0.5f, mx.y);
+                visuals::tracer::draw(dl, fsw, fsh, feet, g_espTracerColor, g_tracerOutline, 1.2f);
             }
         }
     }
@@ -393,6 +454,18 @@ namespace Menu {
                 f << "esp_name " << (g_espName ? 1 : 0) << "\n";
                 f << "esp_health " << (g_espHealth ? 1 : 0) << "\n";
                 f << "esp_distance " << (g_espDistance ? 1 : 0) << "\n";
+                f << "esp_skeleton " << (g_espSkeleton ? 1 : 0) << "\n";
+                f << "esp_tracer " << (g_espTracers ? 1 : 0) << "\n";
+                f << "esp_max_distance " << (int)(g_espMaxDistance + 0.5f) << "\n";
+                f << "world_brightness " << (g_worldBrightness ? 1 : 0) << "\n";
+                f << "world_brightness_val " << g_worldBrightnessValue << "\n";
+                f << "world_exposure " << (g_worldExposure ? 1 : 0) << "\n";
+                f << "world_exposure_val " << g_worldExposureValue << "\n";
+                f << "world_ambient " << (g_worldAmbient ? 1 : 0) << "\n";
+                f << "world_time " << (g_worldTime ? 1 : 0) << "\n";
+                f << "world_clock " << g_worldClockTime << "\n";
+                f << "world_fov " << (g_worldFovOn ? 1 : 0) << "\n";
+                f << "world_fov_val " << g_worldFov << "\n";
                 f << "box_style " << g_boxStyle << "\n";
                 f << "health_style " << g_healthStyle << "\n";
                 f << "freecam " << (freecam::enabled() ? 1 : 0) << "\n";
@@ -567,13 +640,13 @@ namespace Menu {
                     dl->AddText(g_uiFont, 13.0f, ImVec2(x + 10.0f, y + 8.0f), IM_COL32(236, 236, 242, 255), title);
                 };
 
-                const bool isSettings = (s_sel == 2);
+                const bool isSettings = (s_sel == 3);
                 const float themeH = 252.0f;
                 const float setH = isSettings ? (H - themeH - gap) : H;
                 const char* leftTitle = isSettings ? "Settings"
-                    : (s_sel == 0 ? "Aim" : (s_sel == 1 ? "Visuals" : "placeholder"));
+                    : (s_sel == 0 ? "Aim" : (s_sel == 1 ? "Visuals" : (s_sel == 2 ? "World" : "placeholder")));
                 const char* rightTitle = isSettings ? "Configs"
-                    : (s_sel == 0 ? "Aim" : (s_sel == 1 ? "Visuals" : "placeholder"));
+                    : (s_sel == 0 ? "Aim" : (s_sel == 1 ? "Visuals" : (s_sel == 2 ? "World" : "placeholder")));
                 card(cL, y0, colW, setH, leftTitle);
                 card(cR, y0, colW, H, rightTitle);
                 if (isSettings)
@@ -597,7 +670,7 @@ namespace Menu {
                     float kc = dtx * 16.0f;
                     if (kc > 1.0f) kc = 1.0f;
 
-                if (s_sel == 2)
+                if (s_sel == 3)
                 {
 
                     static const char* sLabels[5] = { "Vsync", "FPS overlay", "Notifications", "Auto-save", "Stream-proof" };
@@ -763,6 +836,18 @@ namespace Menu {
                                 else if (k == "esp_name") { int v; f >> v; g_espName = v != 0; }
                                 else if (k == "esp_health") { int v; f >> v; g_espHealth = v != 0; }
                                 else if (k == "esp_distance") { int v; f >> v; g_espDistance = v != 0; }
+                                else if (k == "esp_skeleton") { int v; f >> v; g_espSkeleton = v != 0; }
+                                else if (k == "esp_tracer") { int v; f >> v; g_espTracers = v != 0; }
+                                else if (k == "esp_max_distance") { int v; f >> v; g_espMaxDistance = (float)std::clamp(v, 0, 3000); }
+                                else if (k == "world_brightness") { int v; f >> v; g_worldBrightness = v != 0; }
+                                else if (k == "world_brightness_val") { float v; f >> v; g_worldBrightnessValue = std::clamp(v, 0.0f, 10.0f); }
+                                else if (k == "world_exposure") { int v; f >> v; g_worldExposure = v != 0; }
+                                else if (k == "world_exposure_val") { float v; f >> v; g_worldExposureValue = std::clamp(v, -3.0f, 3.0f); }
+                                else if (k == "world_ambient") { int v; f >> v; g_worldAmbient = v != 0; }
+                                else if (k == "world_time") { int v; f >> v; g_worldTime = v != 0; }
+                                else if (k == "world_clock") { float v; f >> v; g_worldClockTime = std::clamp(v, 0.0f, 24.0f); }
+                                else if (k == "world_fov") { int v; f >> v; g_worldFovOn = v != 0; }
+                                else if (k == "world_fov_val") { float v; f >> v; g_worldFov = std::clamp(v, 30.0f, 120.0f); }
                                 else if (k == "box_style")
                                 {
                                     int v; f >> v;
@@ -1308,11 +1393,14 @@ namespace Menu {
                     const char* labels[3] = { "Name", "Health", "Distance" };
 
                     const float rowsTop = ry + (g_boxEsp ? 52.0f : 22.0f);
+                    const float healthDropY = rowsTop + 44.0f;
+                    const float distanceY = rowsTop + (g_espHealth ? 68.0f : 44.0f);
+                    const float rowYs[3] = { rowsTop, rowsTop + 22.0f, distanceY };
 
                     for (int i = 0; i < 3; ++i)
                     {
-                        const float cy = rowsTop + 22.0f * (float)i;
-                        const bool rowsBlocked = g_boxEsp && g_boxStyleOpen;
+                        const float cy = rowYs[i];
+                        const bool rowsBlocked = (g_boxEsp && g_boxStyleOpen) || (i == 2 && g_healthStyleOpen);
 
                         bool chot = false;
                         if (!rowsBlocked)
@@ -1334,7 +1422,7 @@ namespace Menu {
 
                     swatch(1, rowsTop, g_espNameColor, 2321);
                     swatch(2, rowsTop + 22.0f, g_espHealthColor, 2322);
-                    swatch(3, rowsTop + 44.0f, g_espDistanceColor, 2323);
+                    swatch(3, distanceY, g_espDistanceColor, 2323);
 
                     if (g_boxEsp && g_boxStyleOpen)
                     {
@@ -1379,7 +1467,37 @@ namespace Menu {
                     }
 
                     static const char* healthNames[2] = { "Gradient", "Solid" };
-                    const float healthY = rowsTop + 3.0f * 22.0f + 2.0f;
+                    const float healthY = healthDropY;
+                    const float extrasTop = distanceY + 26.0f;
+
+                    static float extraAnim[2] = { 0.0f, 0.0f };
+                    bool* extraFlags[2] = { &g_espSkeleton, &g_espTracers };
+                    const char* extraLabels[2] = { "Skeleton", "Tracers" };
+
+                    for (int i = 0; i < 2; ++i)
+                    {
+                        const float cy = extrasTop + 24.0f * (float)i;
+
+                        bool xhot = false;
+                        if (!g_healthStyleOpen)
+                        {
+                            ImGui::SetCursorScreenPos(ImVec2(lx + rowW - 38.0f, cy - 2.0f));
+                            ImGui::PushID(2360 + i);
+                            if (ImGui::InvisibleButton("##xesp", ImVec2(40.0f, 22.0f)))
+                                *extraFlags[i] = !*extraFlags[i];
+                            xhot = ImGui::IsItemHovered();
+                            ImGui::PopID();
+                        }
+
+                        extraAnim[i] += ((*extraFlags[i] ? 1.0f : 0.0f) - extraAnim[i]) * ks;
+
+                        dl->AddText(g_uiFont, 14.0f, ImVec2(lx + 4.0f, cy + 1.0f),
+                            xhot ? IM_COL32(255, 255, 255, 255) : kText, extraLabels[i]);
+                        DrawSwitch(dl, ImVec2(lx + rowW - 34.0f, cy), extraAnim[i], xhot, 34.0f, 18.0f);
+                    }
+
+                    swatch(4, extrasTop, g_espSkeletonColor, 2324);
+                    swatch(5, extrasTop + 24.0f, g_espTracerColor, 2325);
 
                     if (!g_espHealth)
                         g_healthStyleOpen = false;
@@ -1447,6 +1565,45 @@ namespace Menu {
                     }
 
                     {
+                        static float distAnim = -1.0f;
+                        auto xslider = [&](float y, const char* label, float& value, float lo, float hi, int id, const char* fmt)
+                        {
+                            const float tx0 = lx + 128.0f, tx1 = lx + rowW - 4.0f;
+
+                            ImGui::SetCursorScreenPos(ImVec2(tx0, y - 4.0f));
+                            ImGui::PushID(id);
+                            ImGui::InvisibleButton("##xsl", ImVec2(tx1 - tx0, 24.0f));
+                            if (ImGui::IsItemActive())
+                            {
+                                const float t = (ImGui::GetIO().MousePos.x - tx0) / (tx1 - tx0);
+                                value = lo + std::clamp(t, 0.0f, 1.0f) * (hi - lo);
+                            }
+                            ImGui::PopID();
+
+                            char val[24];
+                            snprintf(val, sizeof(val), fmt, value);
+                            dl->AddText(g_uiFont, 13.0f, ImVec2(lx + 4.0f, y), kText, label);
+                            const ImVec2 vs = g_uiFont->CalcTextSizeA(12.0f, FLT_MAX, 0.0f, val);
+                            dl->AddText(g_uiFont, 12.0f, ImVec2(tx0 - vs.x - 8.0f, y + 1.0f), kDim, val);
+
+                            if (distAnim < -0.5f)
+                                distAnim = value;
+                            distAnim += (value - distAnim) * std::clamp(dts * 18.0f, 0.0f, 1.0f);
+
+                            const float t = std::clamp((distAnim - lo) / (hi - lo), 0.0f, 1.0f);
+                            const ImVec2 s0(tx0, y + 3.0f), s1(tx1, y + 15.0f);
+                            dl->AddRectFilled(s0, s1, kField, 4.0f);
+                            dl->AddRect(ImVec2(s0.x + 0.5f, s0.y + 0.5f), ImVec2(s1.x - 0.5f, s1.y - 0.5f),
+                                IM_COL32(255, 255, 255, 55), 4.0f);
+                            if (t > 0.0f)
+                                dl->AddRectFilled(ImVec2(s0.x + 2.0f, s0.y + 2.0f),
+                                    ImVec2(s0.x + 2.0f + (s1.x - s0.x - 4.0f) * t, s1.y - 2.0f), kPink, 3.0f);
+                        };
+
+                        xslider(extrasTop + 54.0f, "Max distance", g_espMaxDistance, 0.0f, 3000.0f, 2372, "%.0f");
+                    }
+
+                    {
                         static float camAnim = 0.0f;
                         static bool camCap = false;
 
@@ -1494,8 +1651,144 @@ namespace Menu {
                             : (g_freecamKey == ImGuiKey_None ? "None" : ImGui::GetKeyName(g_freecamKey)),
                             g_uiFont, 12.0f, camCap);
 
+                        {
+                            static float trOutlineAnim = 0.0f;
+                            const float ty = rowY + 34.0f;
+
+                            ImGui::SetCursorScreenPos(ImVec2(rx2 + rw2 - 38.0f, ty - 2.0f));
+                            ImGui::PushID(2550);
+                            if (ImGui::InvisibleButton("##trout", ImVec2(40.0f, 22.0f)))
+                                g_tracerOutline = !g_tracerOutline;
+                            const bool troHot = ImGui::IsItemHovered();
+                            ImGui::PopID();
+
+                            trOutlineAnim += ((g_tracerOutline ? 1.0f : 0.0f) - trOutlineAnim) * ks;
+
+                            dl->AddText(g_uiFont, 14.0f, ImVec2(rx2 + 4.0f, ty + 1.0f),
+                                troHot ? IM_COL32(255, 255, 255, 255) : kText, "Tracer outline");
+                            DrawSwitch(dl, ImVec2(rx2 + rw2 - 34.0f, ty), trOutlineAnim, troHot, 34.0f, 18.0f);
+                        }
+
                     }
                 }
+                else if (s_sel == 2)
+                {
+                    static float wAnim[5] = { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
+                    static float wAnimX[4] = { -1.0f, -1.0f, -1.0f, -1.0f };
+
+                    float dtW = ImGui::GetIO().DeltaTime;
+                    if (dtW <= 0.0f || dtW > 0.05f) dtW = 0.016f;
+                    float ksW = dtW * 16.0f;
+                    if (ksW > 1.0f) ksW = 1.0f;
+
+                    const float lxW = cL + 12.0f;
+                    const float rowWW = colW - 24.0f;
+                    const float rxW = cR + 12.0f;
+                    const float rowWR = colW - 24.0f;
+
+                    bool* wFlags[5] = { &g_worldBrightness, &g_worldExposure, &g_worldAmbient, &g_worldTime, &g_worldFovOn };
+                    const char* wLabels[5] = { "Brightness", "Exposure", "Ambient", "Time of day", "Field of view" };
+
+                    auto wSwitch = [&](int index, float x, float w, float y)
+                    {
+                        ImGui::SetCursorScreenPos(ImVec2(x + w - 38.0f, y - 2.0f));
+                        ImGui::PushID(3000 + index);
+                        if (ImGui::InvisibleButton("##wsw", ImVec2(40.0f, 22.0f)))
+                            *wFlags[index] = !*wFlags[index];
+                        const bool hot = ImGui::IsItemHovered();
+                        ImGui::PopID();
+
+                        wAnim[index] += ((*wFlags[index] ? 1.0f : 0.0f) - wAnim[index]) * ksW;
+
+                        dl->AddText(g_uiFont, 14.0f, ImVec2(x + 4.0f, y + 1.0f),
+                            hot ? IM_COL32(255, 255, 255, 255) : kText, wLabels[index]);
+                        DrawSwitch(dl, ImVec2(x + w - 34.0f, y), wAnim[index], hot, 34.0f, 18.0f);
+                    };
+
+                    auto wSlider = [&](int index, float x, float w, float y, const char* label, float& value, float lo, float hi, int id, const char* fmt)
+                    {
+                        const float tx0 = x + 128.0f, tx1 = x + w - 4.0f;
+
+                        ImGui::SetCursorScreenPos(ImVec2(tx0, y - 4.0f));
+                        ImGui::PushID(id);
+                        ImGui::InvisibleButton("##wsl", ImVec2(tx1 - tx0, 24.0f));
+                        if (ImGui::IsItemActive())
+                        {
+                            const float t = (ImGui::GetIO().MousePos.x - tx0) / (tx1 - tx0);
+                            value = lo + std::clamp(t, 0.0f, 1.0f) * (hi - lo);
+                        }
+                        ImGui::PopID();
+
+                        char val[24];
+                        snprintf(val, sizeof(val), fmt, value);
+                        dl->AddText(g_uiFont, 13.0f, ImVec2(x + 4.0f, y), kText, label);
+                        const ImVec2 vs = g_uiFont->CalcTextSizeA(12.0f, FLT_MAX, 0.0f, val);
+                        dl->AddText(g_uiFont, 12.0f, ImVec2(tx0 - vs.x - 8.0f, y + 1.0f), kDim, val);
+
+                        if (wAnimX[index] < -0.5f)
+                            wAnimX[index] = value;
+                        wAnimX[index] += (value - wAnimX[index]) * std::clamp(dtW * 18.0f, 0.0f, 1.0f);
+
+                        const float t = std::clamp((wAnimX[index] - lo) / (hi - lo), 0.0f, 1.0f);
+                        const ImVec2 s0(tx0, y + 3.0f), s1(tx1, y + 15.0f);
+                        dl->AddRectFilled(s0, s1, kField, 4.0f);
+                        dl->AddRect(ImVec2(s0.x + 0.5f, s0.y + 0.5f), ImVec2(s1.x - 0.5f, s1.y - 0.5f),
+                            IM_COL32(255, 255, 255, 55), 4.0f);
+                        if (t > 0.0f)
+                            dl->AddRectFilled(ImVec2(s0.x + 2.0f, s0.y + 2.0f),
+                                ImVec2(s0.x + 2.0f + (s1.x - s0.x - 4.0f) * t, s1.y - 2.0f), kPink, 3.0f);
+                    };
+
+                    const float wy = y0 + 40.0f;
+
+                    wSwitch(0, lxW, rowWW, wy);
+                    wSlider(0, lxW, rowWW, wy + 28.0f, "Brightness level", g_worldBrightnessValue, 0.0f, 10.0f, 3009, "%.1f");
+
+                    wSwitch(1, lxW, rowWW, wy + 58.0f);
+                    wSlider(1, lxW, rowWW, wy + 86.0f, "Exposure level", g_worldExposureValue, -3.0f, 3.0f, 3010, "%.2f");
+
+                    wSwitch(2, lxW, rowWW, wy + 116.0f);
+                    {
+                        const ImVec2 s0(lxW + rowWW - 60.0f, wy + 116.0f - 1.0f);
+                        const ImVec2 s1(s0.x + 20.0f, s0.y + 20.0f);
+
+                        ImGui::SetCursorScreenPos(s0);
+                        ImGui::PushID(4020);
+                        if (ImGui::InvisibleButton("##wswatch", ImVec2(20.0f, 20.0f)))
+                        {
+                            g_espTarget = 6;
+                            g_espAnchor = s0;
+                            g_espOpen = true;
+
+                            const float r = ((g_worldAmbientColor >> IM_COL32_R_SHIFT) & 0xFF) / 255.0f;
+                            const float g = ((g_worldAmbientColor >> IM_COL32_G_SHIFT) & 0xFF) / 255.0f;
+                            const float b = ((g_worldAmbientColor >> IM_COL32_B_SHIFT) & 0xFF) / 255.0f;
+                            ImGui::ColorConvertRGBtoHSV(r, g, b, eh, es, ev);
+                            ealpha = ((g_worldAmbientColor >> IM_COL32_A_SHIFT) & 0xFF) / 255.0f;
+                        }
+                        ImGui::PopID();
+
+                        dl->AddRectFilled(s0, s1, g_worldAmbientColor, 4.0f);
+                        dl->AddRect(ImVec2(s0.x + 0.5f, s0.y + 0.5f), ImVec2(s1.x - 0.5f, s1.y - 0.5f), kLine, 4.0f);
+                    }
+
+                    wSwitch(3, lxW, rowWW, wy + 146.0f);
+                    wSlider(2, lxW, rowWW, wy + 174.0f, "Hour", g_worldClockTime, 0.0f, 24.0f, 3011, "%.1f h");
+
+                    wSwitch(4, rxW, rowWR, wy);
+                    wSlider(3, rxW, rowWR, wy + 28.0f, "FOV", g_worldFov, 30.0f, 120.0f, 3012, "%.0f deg");
+                }
+                }
+
+                {
+                    const float ar = ((g_worldAmbientColor >> IM_COL32_R_SHIFT) & 0xFF) / 255.0f;
+                    const float ag = ((g_worldAmbientColor >> IM_COL32_G_SHIFT) & 0xFF) / 255.0f;
+                    const float ab = ((g_worldAmbientColor >> IM_COL32_B_SHIFT) & 0xFF) / 255.0f;
+                    world::set_brightness(g_worldBrightness, g_worldBrightnessValue);
+                    world::set_exposure(g_worldExposure, g_worldExposureValue);
+                    world::set_ambient(g_worldAmbient, ar, ag, ab);
+                    world::set_time(g_worldTime, g_worldClockTime);
+                    world::set_fov(g_worldFovOn, g_worldFov);
                 }
 
                 g_vsync = g_vs;
@@ -1558,7 +1851,7 @@ namespace Menu {
                     dl->AddCircle(ac, 6.0f, IM_COL32(255, 255, 255, 255), 0, 2.0f);
                 }
 
-                if (g_espOpen && g_espTarget >= 0 && g_espTarget < 4)
+                if (g_espOpen && g_espTarget >= 0 && g_espTarget < 7)
                 {
                     const ImVec2 e0(g_espAnchor.x - 150.0f, g_espAnchor.y + 26.0f), e1(e0.x + 170.0f, e0.y + 142.0f);
                     const ImVec2 ea(e0.x + 8.0f, e0.y + 8.0f), eb(e1.x - 8.0f, e0.y + 94.0f);
@@ -1631,6 +1924,8 @@ namespace Menu {
                     { "Aim",           ICON_FA_CROSSHAIRS,  false },
                     { "Visuals",       nullptr,             true  },
                     { "Visuals",       ICON_FA_EYE,         false },
+                    { "World",         nullptr,             true  },
+                    { "World",         ICON_FA_GLOBE,       false },
                     { "Miscellaneous", nullptr,             true  },
                     { "Settings",      ICON_FA_GEAR,        false }
                 };
